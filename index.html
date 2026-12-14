@@ -1,0 +1,121 @@
+<!doctype html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Musicmath · P4</title>
+<style>
+body{background:#101a23;color:#f4f1e6;font:16px system-ui;margin:5vh auto;padding:0 4%;max-width:900px}
+header,small,label{color:#9eb5c5}header{letter-spacing:.2em}h1{font-size:clamp(24px,5vw,42px);margin:12px 0}
+section{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
+button,select{background:#203443;color:inherit;border:1px solid #395063;border-radius:8px;padding:10px;font:inherit;cursor:pointer}
+select{display:block;color:white;margin-top:4px}button:hover,select:hover{border-color:#60deca}
+.active,b{background:#60deca;color:#092d32}#board{display:grid;grid-template-columns:2em repeat(6,1fr);text-align:center;align-items:center}
+.cell{background:linear-gradient(transparent 49%,#516474 49% 51%,transparent 51%);border-right:2px solid #536071;padding:5px 0}
+i,b{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:50%;font-style:normal}
+i{background:#243848;color:#b7cad4}.root{background:#ffc871}p{line-height:1.5}small{display:block}
+</style>
+<header>MUSICMATH / P4</header>
+<h1>Triad navigator</h1>
+<section id="controls"></section>
+<section id="chords"></section>
+<div id="board"></div>
+<p>🟡 Root　 🟢 Third & fifth　 <small>Muted dots show the parent scale. High string on top.</small></p>
+<section id="grips"></section>
+<section><button id="play">▶ Hear grip</button><button id="back">▶ Over V7</button><button id="labels">Notes / intervals</button></section>
+<p id="hint"></p>
+<small>Keys 1–7 select a triad. Left and right cycle grips. Space plays.</small>
+<script>
+const mod=n=>((n%12)+12)%12
+const scale=[0,2,4,5,7,9,11], anchors=[0,2,5,7,9]
+const pitch=(s,f)=>40+5*s+f
+function map(key,pos,shift,degree){
+  const start=Math.max(0,mod(key+anchors[pos]-4-1)+shift)
+  const tones=[0,2,4].map(i=>mod(key+scale[(degree+i)%7]))
+  const grips=[]
+  for(let s=0;s<4;s++){
+    for(let f=start;f<=start+5;f++){
+      const bass=tones.indexOf(mod(pitch(s,f)))
+      if(bass<0)continue
+      const frets=[f]
+      for(let i=1;i<=2;i++){
+        const gap=mod(tones[(bass+i)%3]-tones[bass])
+        frets.push(f+gap-5*i)
+      }
+      if(frets.every(x=>x>=start&&x<=start+5))
+        grips.push({s,frets,bass,notes:frets.map((x,i)=>pitch(s+i,x))})
+    }
+  }
+  return {start,tones,grips}
+}
+const el=id=>document.getElementById(id)
+const names='C Db D Eb E F Gb G Ab A Bb B'.split(' ')
+function menu(label,options){
+ const box=document.createElement('label')
+ box.textContent=label
+ const select=document.createElement('select')
+ options.forEach(x=>select.add(new Option(x)))
+ box.append(select);el('controls').append(box)
+ select.onchange=()=>draw(false)
+ return select
+}
+const key=menu('Major key',names)
+const pos=menu('Position',['Ionian / Locrian','Dorian','Phrygian / Lydian','Mixolydian','Aeolian'])
+const shift=menu('Window',['Home','−1 fret','+1 fret','+12 frets'])
+const style=menu('V7 lens',['Mixolydian','Blues','Fusion'])
+style.onchange=()=>draw(true)
+let degree=0,current,intervals=false,ctx
+function button(id,title,active,fn){
+ const b=document.createElement('button')
+ b.textContent=title;b.className=active?'active':'';b.onclick=fn
+ el(id).append(b)
+}
+function choose(d){degree=d;draw(true)}
+function draw(keep,index){
+ const k=key.selectedIndex
+ const spelling=['C D E F G A B','Db Eb F Gb Ab Bb C','D E F# G A B C#','Eb F G Ab Bb C D','E F# G# A B C# D#','F G A Bb C D E','Gb Ab Bb Cb Db Eb F','G A B C D E F#','Ab Bb C Db Eb F G','A B C# D E F# G#','Bb C D Eb F G A','B C# D# E F# G# A#'][k].split(' ')
+ const {start,tones,grips}=map(k,pos.selectedIndex,[0,-1,1,12][shift.selectedIndex],degree)
+ const cost=g=>g.notes.reduce((sum,n,i)=>sum+Math.abs(n-current.notes[i]),0)
+ if(index===undefined)index=keep&&current?grips.reduce((a,g,i)=>cost(g)<cost(grips[a])?i:a,0):0
+ current=grips[index]
+ el('chords').replaceChildren();el('grips').replaceChildren()
+ spelling.forEach((n,i)=>button('chords',n+['','m','m','','','m','°'][i],degree===i,()=>choose(i)))
+ grips.forEach((g,i)=>button('grips',(6-g.s)+'–'+(4-g.s)+' · '+g.frets.join('/')+' · '+['R','1st','2nd'][g.bass],i===index,()=>draw(false,i)))
+ let html='<span></span>'
+ for(let f=start;f<start+6;f++)html+='<small>'+f+'</small>'
+ for(let s=5;s>=0;s--){
+  html+='<small>'+ 'EADGCF'[s]+'</small>'
+  for(let f=start;f<start+6;f++){
+   const pc=mod(pitch(s,f)),d=scale.indexOf(mod(pc-k)),t=tones.indexOf(pc)
+   const on=current.frets[s-current.s]===f
+   const label=intervals?['1','♭2','2','♭3','3','4','♭5','5','♭6','6','♭7','7'][mod(pc-tones[0])]:spelling[d]
+   html+='<div class="cell">'+(on?'<b class="'+(t===0?'root':'')+'">'+label+'</b>':d>=0?'<i>'+label+'</i>':'')+'</div>'
+  }
+ }
+ el('board').innerHTML=html
+ const roles=['1','9','3','11','5','13','♭7']
+ const colors=[['extension','rub against 3','extension'],['passing color','suspension','sweet 6'],['upper color','sus over major 3','upper color']][style.selectedIndex]
+ const describe=i=>roles[i]+' ('+({1:colors[0],3:colors[1],5:colors[2]}[i]||'chord tone')+')'
+ el('hint').textContent='Over '+spelling[4]+'7 · '+[0,2,4].map(i=>spelling[(degree+i)%7]+' '+describe((degree+i+3)%7)).join(' · ')
+ document.onkeydown=e=>{
+  if(e.target.tagName==='SELECT'||e.altKey||e.ctrlKey||e.metaKey)return
+  if(/^[1-7]$/.test(e.key))choose(+e.key-1)
+  if(['ArrowLeft','ArrowRight'].includes(e.key))draw(false,(index+grips.length+(e.key==='ArrowLeft'?-1:1))%grips.length)
+  if(e.key===' '){e.preventDefault();sound(false)}
+ }
+}
+function sound(back){
+ ctx??=new AudioContext();ctx.resume()
+ const base=36+mod(key.selectedIndex+7)
+ const tone=(n,delay,volume)=>{
+  const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime+delay
+  o.type='triangle';o.frequency.value=440*2**((n-69)/12)
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(volume,t+.015)
+  g.gain.exponentialRampToValueAtTime(.0001,t+2.5)
+  o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+2.6)
+ }
+ if(back)[0,10,16].forEach(i=>tone(base+i,0,.08))
+ current.notes.forEach((n,i)=>tone(n,(back ? .28 : 0)+i*.055,.15))
+}
+el('play').onclick=()=>sound(false)
+el('back').onclick=()=>sound(true)
+el('labels').onclick=()=>{intervals=!intervals;draw(true)}
+draw(false)
+</script>
