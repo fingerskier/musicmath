@@ -1,0 +1,142 @@
+<!doctype html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Musicmath · Traversal</title>
+<link rel="stylesheet" href="style.css">
+<nav><strong>MUSICMATH</strong><a href="./index.html">P4 guitar</a><a href="./mobius.html">Möbius strip</a><a aria-current="page" href="./traversal.html">P4 traversal</a></nav>
+<style>
+main{display:grid;grid-template-columns:200px 1fr;gap:16px;align-items:center}
+#strings{display:grid;gap:7px}
+#strings button{border-left:5px solid var(--c);text-align:left}
+#strings button[aria-pressed=true]{background:var(--c);color:#101a23}
+canvas{aspect-ratio:1.35}
+@media(max-width:680px){main{display:block}#strings{grid-template-columns:repeat(3,1fr)}#strings button{padding:6px;font-size:13px}}
+</style>
+<h1>Across the strings</h1>
+<section><label>Traversal<select id="mode"><option>Fixed reference</option><option>Adjacent strings</option></select></label>
+<label>Reference<select id="ref"></select></label><label>Fret<select id="fret"></select></label>
+<button id="run" class="active">▶ Traverse</button><button id="next">+5 semitones →</button></section>
+<output id="status"></output>
+<main><div id="strings"></div><figure><canvas aria-label="String positions and interpolated dyad paths"></canvas>
+<figcaption>Drag to rotate · Each white tick marks one semitone. Select a string to trace its next jump.</figcaption></figure></main>
+<p id="explain"></p>
+<script>
+const $=id=>document.getElementById(id)
+const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d')
+const names='C C♯ D E♭ E F F♯ G A♭ A B♭ B'.split(' ')
+
+const colors=['#ffb26e','#ffe28b','#88e7b2','#67dcfa','#b7acff','#ff91c0']
+let yaw=.55,tilt=1.05,drag,index=0,progress=0,frame,playing=false
+const pair=$('mode'),ref=$('ref'),fret=$('fret')
+names.forEach(n=>ref.add(new Option(n)))
+for(let i=0;i<=12;i++)fret.add(new Option(i))
+const note=n=>names[n%12]
+const count=()=>pair.selectedIndex?5:6
+const pitch=i=>4+fret.selectedIndex+5*i
+function chord(i){
+ const p=pitch(i)
+ return pair.selectedIndex?note(p)+'–'+note(p+5):note(ref.selectedIndex)+'–'+note(p)
+}
+function render(){
+ ref.disabled=!!pair.selectedIndex
+ $('strings').replaceChildren()
+ for(let i=0;i<count();i++){
+  const b=document.createElement('button')
+  b.style.setProperty('--c',colors[i])
+  b.setAttribute('aria-pressed',i===index)
+  b.textContent=(6-i)+(pair.selectedIndex?'/'+(5-i):'')+' · '+chord(i)+'  (+'+5*i+')'
+  b.onclick=()=>{stop();index=i;start(false)}
+  $('strings').append(b)
+ }
+ $('status').textContent=chord(index)+(index<count()-1?' → '+chord(index+1)+' · +5 semitones':' · highest string reached')
+ $('explain').textContent=pair.selectedIndex?'Five adjacent pairs span all six strings. Both pitches rise by five, carrying the midpoint 5/6 of a turn while the fourth stays intact.':'One pitch stays fixed. The other rises by five, so the midpoint advances 5/12 of a turn. At a unison the path turns back from the boundary.'
+ draw()
+}
+function draw(){
+  const w=canvas.clientWidth,h=canvas.clientHeight,r=devicePixelRatio
+  canvas.width=Math.round(w*r);canvas.height=Math.round(h*r)
+  ctx.scale(r,r)
+  const scale=Math.min(w/3.26,h/3.12)*1.02
+  function project(m,d){
+    const u=m*Math.PI/3,v=(d-6)*.078
+    const radius=1+v*Math.cos(u/2)
+    const x=radius*Math.cos(u+yaw),y=radius*Math.sin(u+yaw),z=v*Math.sin(u/2)
+    return [w/2+x*scale,h/2+(y*Math.sin(tilt)-z*Math.cos(tilt))*scale,y*Math.cos(tilt)+z*Math.sin(tilt)]
+  }
+  for(let i=0;i<96;i++)for(let j=0;j<12;j++){
+    const m=i/16,n=(i+1)/16
+    ctx.beginPath()
+    for(const [x,y] of [project(m,j),project(n,j),project(n,j+1),project(m,j+1)])ctx.lineTo(x,y)
+    ctx.closePath();ctx.fillStyle='rgba(64,202,190,.16)';ctx.fill()
+    ctx.strokeStyle='rgba(114,222,218,.10)';ctx.stroke()
+  }
+  for(const d of [0,6,12]){
+    ctx.beginPath()
+    for(let i=0;i<=144;i++)ctx.lineTo(...project(i/24,d).slice(0,2))
+    ctx.strokeStyle=d===6?'#407577':'#60deca';ctx.lineWidth=2;ctx.stroke()
+  }
+
+ function point(i){
+   const p=pitch(i),a=pair.selectedIndex?p:ref.selectedIndex
+   const d=pair.selectedIndex?5:((p-a)%12+12)%12
+   return project(a+d/2,d).slice(0,2)
+ }
+ function dot(i,r,color,label){
+   const [x,y]=point(i)
+   ctx.beginPath();ctx.arc(x,y,r,0,2*Math.PI)
+   ctx.fillStyle=color;ctx.fill();ctx.strokeStyle='#101a23';ctx.lineWidth=1.5;ctx.stroke()
+   if(label){ctx.font='bold 12px system-ui';ctx.textAlign='center';ctx.fillStyle='#101a23';ctx.fillText(label,x,y+4)}
+ }
+ function line(i,active){
+   ctx.beginPath()
+   for(let j=0;j<=120;j++)ctx.lineTo(...point(i+j/120))
+   ctx.strokeStyle=active?colors[i]:'#a2bace77';ctx.lineWidth=active?4:2;ctx.stroke()
+ }
+ for(let i=0;i<count()-1;i++)line(i,false)
+ if(index<count()-1){
+   line(index,true)
+   for(let j=1;j<5;j++)dot(index+j/5,3,'white')
+ }
+ for(let i=0;i<count();i++)dot(i,10,colors[i],6-i)
+ dot(index,13,colors[index],6-index)
+ if(progress)dot(index+progress,7,'white')
+}
+function stop(){
+ cancelAnimationFrame(frame);playing=false;progress=0;$('run').textContent='▶ Traverse'
+}
+function start(all){
+ if(index===count()-1){
+   if(!all){render();return}
+   index=0
+ }
+ playing=true;$('run').textContent='Stop';render()
+ let begin=performance.now()
+ function tick(t){
+   progress=Math.max(0,(t-begin)/1800)
+   if(progress>=1){
+     index++;progress=0;begin=t
+     if(!all||index===count()-1)stop()
+     render()
+   }else draw()
+   if(playing)frame=requestAnimationFrame(tick)
+ }
+ frame=requestAnimationFrame(tick)
+}
+$('run').onclick=()=>{if(playing){stop();draw()}else start(true)}
+$('next').onclick=()=>{stop();start(false)}
+for(const el of [pair,ref,fret])el.onchange=()=>{stop();index=0;render()}
+canvas.onpointerdown=e=>{
+  canvas.setPointerCapture(e.pointerId)
+  drag={x:e.clientX,y:e.clientY,yaw,tilt}
+}
+canvas.onpointermove=e=>{
+  if(!drag)return
+  yaw=drag.yaw+(e.clientX-drag.x)*.01
+  tilt=drag.tilt+(e.clientY-drag.y)*.01
+  draw()
+}
+canvas.onpointercancel=()=>drag=null
+
+canvas.onpointerup=()=>drag=null
+window.onresize=draw
+render()
+</script>
