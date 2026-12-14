@@ -1,0 +1,38 @@
+name: Publish Musicmath
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - run: |
+          node --check mobius.js
+          mkdir _site
+          cp index.html mobius.html mobius.js style.css _site/
+      - name: Check rendered pages in Chrome
+        run: |
+          for page in index mobius; do
+            google-chrome --headless --no-sandbox --disable-gpu --dump-dom "file://$PWD/_site/$page.html" > "$RUNNER_TEMP/$page.html"
+          done
+          grep -q 'class="cell"' "$RUNNER_TEMP/index.html"
+          grep -q 'Tritone' "$RUNNER_TEMP/mobius.html"
+          grep -q 'C + F♯' "$RUNNER_TEMP/mobius.html"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - uses: actions/deploy-pages@v4
+        id: deploy

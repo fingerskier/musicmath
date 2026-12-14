@@ -4,6 +4,12 @@ A composition experiment for all-fourths guitar. Start with a hand position, hea
 
 ## Play
 
+[Open P4 guitar](https://fingerskier.github.io/musicmath/) · [Open Möbius explorer](https://fingerskier.github.io/musicmath/mobius.html)
+
+The explorer plots all 78 unordered pitch-class pairs. For separation d from 0 to 12 and midpoint m in [0,6), plot the pair m ± d/2 modulo 12. Keep only integral pitches. Joining (6,d) to (0,12−d) identifies the same unordered pair. Drag to rotate or use the two voice selectors to audition a point.
+
+GitHub Actions publishes the four static assets on pushes to main. For local preview run `python3 -m http.server 8000` at the repo root or open either HTML file directly.
+
 Open index.html locally in a modern browser. No dependencies or build. Select a major key and position. Grip buttons list string range, frets from low to high, then inversion. R means root position. Use arrows to cycle grips, 1–7 to change triads and Space to listen. Click a grip to return keyboard focus after using a dropdown.
 
 Try C major in the first position. From the initial grip press 2 → 5 → 1. On strings 5–4–3 play **8/7/7 → 10/9/7 → 10/10/9**. Hold D through the first change and G through the second. These are Dm, G and C. The separate V7 button puts the selected shape over a fixed G7 shell. Try Dm over G7 for 5, ♭7 and 9.

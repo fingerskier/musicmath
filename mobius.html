@@ -1,0 +1,15 @@
+<!doctype html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Musicmath · Möbius</title>
+<link rel="stylesheet" href="style.css">
+<nav><strong>MUSICMATH</strong><a href="./index.html">P4 guitar</a><a aria-current="page" href="./mobius.html">Möbius strip</a></nav>
+<h1>Dyad explorer</h1>
+<output id="readout" aria-live="polite"></output>
+<figure><canvas aria-label="Rotatable Möbius strip of 78 pitch-class pairs"></canvas>
+<figcaption>Drag to rotate · Tap a dot to hear it · Gold marks the tritone loop</figcaption></figure>
+<section><label>Voice A<select id="a"></select></label><label>Voice B<select id="b"></select></label>
+<button id="hear">▶ Hear pair</button><button id="step">+1 semitone both</button>
+<button id="loop" class="active">▶ Tritone loop</button><button id="reset">Reset view</button></section>
+<p>Start with C and F♯. Move both voices up six semitones. The gold path returns to the same dot with the voices exchanged. Six more steps restore their original pitch classes.</p>
+<small>Each dot ignores octave and voice order. The two outer edges connect into one continuous unison boundary. The menus track the individual voices.</small>
+<script src="mobius.js"></script>
